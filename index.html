@@ -924,6 +924,23 @@ body.taskdock .edgepill{bottom:calc(84px + env(safe-area-inset-bottom))}
    on Tasks the page is always at least the full screen tall (+1px so it always counts as scrollable) */
 body.taskdock #app{min-height:calc(100vh + 1px);min-height:calc(100lvh + 1px)}
 
+/* ---------- the dive ---------- */
+.dvmeters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 0}
+.dvmeters .fl{margin:0 0 3px}
+.dvbar{display:block;height:8px;background:var(--line);position:relative;overflow:hidden}
+.dvbar i{position:absolute;inset:0 auto 0 0;background:var(--good)}
+.dvbar.low i{background:var(--bad)} .dvbar.heat i{background:#ff8a3a} .dvbar.hot i{background:#ff3d5a;box-shadow:0 0 8px #ff3d5a}
+.dvgear{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dvgearbtn{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--line);background:#0a0910;color:var(--ink);cursor:pointer;font:inherit}
+.dvgearbtn b{font-size:14px} .dvgearbtn small{font-size:12px;color:var(--dim)} .dvgearbtn span{font-family:var(--pixel);font-size:9px;color:var(--accent);margin-top:2px}
+.dvgearbtn:disabled{opacity:.5;cursor:not-allowed} .dvgearbtn.got{border-color:var(--good)} .dvgearbtn.got span{color:var(--good)}
+.hitem.unid{border-style:dashed} .hitem.unid .htier{color:var(--dim)}
+.hitem .btn.smallbtn{margin-left:6px;padding:2px 8px;min-height:0}
+.edgepick.off{opacity:.45}
+.dvcfg{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0}
+.dvcfg label{display:grid;grid-template-columns:1fr 6em;gap:8px;align-items:center;font-size:14px}
+.dvcfg .field{padding:6px 8px}
+
 </style>
 </head>
 <body class="night">
@@ -2424,7 +2441,7 @@ function starterWorker(){
   return {id:"mika",name:"Mika",role:"cafe",art:"builtin:mika",skill:1,charm:1,trait:"latte",persona:"bubbly",lv:1,xp:0,serves:0,perfects:0,tips:0,
     look:{skin:"#f7d6bc",hair:"#4ad8e0",hair2:"#9a5ad8",style:8,top:"#1e2a4a",pants:"#34507a",accent:"#3a8af0",visor:false,acc:"choker",outfit:"track",eye:"#3a7ad8",_k:"mika"}};
 }
-const workerFor=role=>{ if(floorLocked(role)) return null; const er=S.edge&&S.edge.run; if(er&&er.left===role) return null; const H=S.staff.filter(w=>w.hired!==false&&!(er&&er.runner===w.id)), id=S.shift&&S.shift[role]; if(id==="-") return null; const a=id&&H.find(w=>w.id===id); if(a) return a; if(id&&er&&er.runner===id) return null; const busy=new Set(Object.entries(S.shift||{}).filter(([k])=>k!==role).map(([,v])=>v)); Object.values(S.crew||{}).forEach(v=>Array.isArray(v)&&v.forEach(x=>x&&busy.add(x))); return H.find(w=>w.role===role&&!busy.has(w.id))||null; };
+const workerFor=role=>{ if(floorLocked(role)) return null; const er=typeof edgeOut==="function"?edgeOut():(S.edge&&S.edge.run); if(er&&er.left===role) return null; const H=S.staff.filter(w=>w.hired!==false&&!(er&&er.runner===w.id)&&!(w.restDay&&w.restDay===today())), id=S.shift&&S.shift[role]; if(id==="-") return null; const a=id&&H.find(w=>w.id===id); if(a) return a; if(id&&er&&er.runner===id) return null; const busy=new Set(Object.entries(S.shift||{}).filter(([k])=>k!==role).map(([,v])=>v)); Object.values(S.crew||{}).forEach(v=>Array.isArray(v)&&v.forEach(x=>x&&busy.add(x))); return H.find(w=>w.role===role&&!busy.has(w.id))||null; };
 const traitOf=w=>TRAITS[w.trait]||{};
 const traitApplies=(w,t)=>!t.roles||t.roles.includes(w.role);
 const pickR=(r,a)=>a[Math.floor(r()*a.length)];
@@ -4121,6 +4138,7 @@ function devTools(){
     <div class="actions" style="margin-top:0"><button class="btn ghost" data-act="cleanArt">CLEAN UP UNUSED</button><button class="btn danger" data-act="purgeArt">DELETE ALL UPLOADED ART</button></div>
   </section>
   ${floorsDevPanel()}
+  ${diveDevPanel()}
   <section class="panel">
     <h2><span>TEST TOOLS · CHEATS</span><span>₵ ${S.credits.toLocaleString()}</span></h2>
     <div class="actions" style="margin-top:0"><button class="btn" data-act="testCreds" data-id="500">+500₵</button><button class="btn" data-act="testCreds" data-id="5000">+5,000₵</button><button class="btn" data-act="testCreds" data-id="50000">+50,000₵</button><button class="btn ghost" data-act="zeroCreds">SET CREDS TO 0</button><button class="btn" data-act="testClients">+10 CLIENTS</button><button class="btn ghost" data-act="testBoard">NEW HIRING BOARD</button></div>
@@ -5722,9 +5740,10 @@ function edgeS(){ if(!S.edge||typeof S.edge!=="object") S.edge={}; const e=S.edg
   e.run=e.run||null; e.brk=e.brk||null; e.pantry=Array.isArray(e.pantry)?e.pantry:[]; e.shelf=Array.isArray(e.shelf)?e.shelf:[]; e.rack=Array.isArray(e.rack)?e.rack:[];
   e.art=e.art||{}; e.bonus=e.bonus||{}; e.total=e.total||0; if(e.day!==today()){ e.day=today(); e.n=0; e.bonus={}; } e.n=e.n||0; e.len=e.len||25;
   e.pantry=e.pantry.filter(p=>p.uses>0&&(p.frozen!=null||p.exp>=today())); return e; }   /* frozen = stored for a locked floor */
-const edgeRun=()=>edgeS().run;
-function edgeOutId(){ const r=S&&S.edge&&S.edge.run; return r?r.runner:null; }
-function edgeAwayMsg(sec){ const r=S&&S.edge&&S.edge.run; if(!r||r.left!==sec) return ""; const w=S.staff.find(x=>x.id===r.runner); return `${w?w.name:"Your runner"} is out on the Edge. The ${SEC_NAME[sec]} is unattended until they're back.`; }
+/* the active focus block: a dive floor (dive.js), or an old single run still finishing */
+const edgeRun=()=>(typeof diveAsRun==="function"&&diveAsRun(diveS()))||edgeS().run;
+function edgeOutId(){ const o=typeof edgeOut==="function"?edgeOut():null; return o?o.runner:null; }
+function edgeAwayMsg(sec){ const o=typeof edgeOut==="function"?edgeOut():null; if(!o||o.left!==sec) return ""; const w=S.staff.find(x=>x.id===o.runner); return `${w?w.name:"Your runner"} is out on the Edge. The ${SEC_NAME[sec]} is short-staffed until they're back.`; }
 function edgeErrand(w){ return EDGE_ERR[w&&w.role]&&floorUnlocked(w.role)?w.role:"cafe"; }   /* default supply: the floor they work now */
 const edgeEnd=r=>r.start+r.mins*60000;
 const edgeFrac=r=>Math.max(0,Math.min(1,(Date.now()-r.start)/(r.mins*60000)));
@@ -5734,20 +5753,6 @@ function edgePickW(obj,rnd,deep,luck){ const ks=Object.keys(obj), ws=ks.map(k=>o
 /* tier odds [common, rare, signed] in %, after Run perks */
 function edgeOdds(deep,rl){ const o=EDGE_ODDS[deep?"deep":"norm"], sg=o[2]+runSigned(rl||1), ra=o[1]+runRare(rl||1); return [Math.max(0,100-ra-sg),ra,sg]; }
 function edgeTier(rnd,deep,rl){ const o=edgeOdds(deep,rl), r=rnd()*100; return r<o[0]?0:r<o[0]+o[1]?1:2; }
-/* what a run should bring back, before it starts (shown in the Send Run sheet) */
-function edgePreview(w,errand,len,deep){
-  const rl=fskLv(w,"run"), mins=Math.max(5,Math.round(len*(1-runSpeed(rl)))), o=edgeOdds(deep,rl), bad=Object.values(EDGE_EVENTS), tw=bad.reduce((a,x)=>a+x.w*(x.good<0?(deep?.5:1)*runLuck(rl):1),0);
-  const badPct=Math.round(bad.filter(x=>x.good<0).reduce((a,x)=>a+x.w*(deep?.5:1)*runLuck(rl),0)/tw*100);
-  const p={rl,mins,len,errand,badPct,deep};
-  if(errand==="cafe"||errand==="bar"){ p.pantry=true; p.uses=Math.max(2,Math.round(len*4/25))+(deep?2:0)+2*runItems(rl); p.specPct=Math.min(95,Math.round(((deep?.45:.25)+runRare(rl)/100)*100)); }
-  else { p.items=(len>=45?2:1)+(deep?1:0)+runItems(rl); p.rarePct=o[1]+o[2]; p.signedPct=o[2]; }
-  return p; }
-function edgePreviewHTML(p){ const T=EDGE_TIERS[p.errand]||EDGE_TIERS.books;
-  return `<div class="edgeprev" id="edgePrev" aria-live="polite"><p class="alabel" style="margin:0 0 4px">EXPECTED HAUL</p>
-    ${p.pantry?`<p style="margin:0"><b class="num">${p.uses}</b> serves of boosted tips · <b class="num">${p.specPct}%</b> specialty chance</p>`
-      :`<p style="margin:0"><b class="num">${p.items}</b> item${p.items===1?"":"s"} · <b class="num">${p.rarePct}%</b> ${esc(T[1][1].toLowerCase())} or better each · <b class="num">${p.signedPct}%</b> ${esc(T[2][1].toLowerCase())}</p>`}
-    <p class="hint" style="margin:4px 0 0">Back in <b>${p.mins} min</b>${p.mins<p.len?` (Run Lv ${p.rl} speed)`:""} · ${p.badPct}% chance of trouble on the road · Run Lv ${p.rl}</p></div>`; }
-
 /* ---------- boosts ---------- */
 /* staff picks: books from runs, suggested to bookshop clients at the counter and sold */
 const PICK_PRICE=[10,30,80];
@@ -5759,43 +5764,7 @@ const vibeTip=()=>Math.min(.20,rackVibe()*.0025);
 function pantryFor(sec){ return edgeS().pantry.filter(p=>p.sec===sec&&p.frozen==null).sort((a,b)=>a.exp<b.exp?-1:1)[0]||null; }
 function edgeTipMult(sec){ let b=0; const p=pantryFor(sec); if(p) b+=p.pct; if(sec==="bar"||sec==="club") b+=vibeTip(); return 1+Math.min(.5,b); }
 function edgeConsume(sec){ const p=pantryFor(sec); if(!p) return; p.uses--; if(p.uses<=0){ S.edge.pantry=S.edge.pantry.filter(x=>x!==p); addLog(`The ${p.name.toLowerCase()} ran out.`); } }
-/* ---------- start ---------- */
-function edgeStartSheet(){
-  const e=edgeS(), team=S.staff.filter(isHired); if(!team.length){ toast("Hire someone first, in the Build tab.", true); return; }
-  if(e.run){ edgeViewOpen(); return; }
-  const deep=(e.n+1)%4===0, sel=e.lastRunner&&team.some(w=>w.id===e.lastRunner)?e.lastRunner:team[0].id, sw=team.find(w=>w.id===sel), sup=e.lastSup&&EDGE_ERR[e.lastSup]&&floorUnlocked(e.lastSup)&&sel===e.lastRunner?e.lastSup:edgeErrand(sw); edgeSupTouched=false;
-  openSheet(`<h3>SEND A RUN</h3>
-    <p class="muted" style="margin:0 0 10px">Focus while someone goes out for supplies. Finish the timer for the full haul.${deep?` <b class="acc">This is a Deep run: better finds, long break after.</b>`:""}</p>
-    <p class="fl">1 · Who goes out</p>
-    <div class="edgewho">${team.map(w=>{ const s=shiftOf(w);
-      return `<label class="edgepick"><input type="radio" name="edgeWho" value="${w.id}" ${w.id===sel?"checked":""}><span><b>${esc(w.name)} <span class="tag">RUN LV ${fskLv(w,"run")}</span></b>
-        <small class="muted">${esc(shiftWhere(w))}${w.knack&&w.knack.includes("run")?" · knack for runs":""}</small>${s&&s.slot===0?`<small class="bad">The ${esc(SEC_NAME[s.sec])} will be unattended while they're out.</small>`:""}</span></label>`; }).join("")}</div>
-    <p class="fl" style="margin-top:12px">2 · What to bring back</p>
-    <div class="edgesup" role="radiogroup" aria-label="Supply">${Object.entries(EDGE_ERR).filter(([k])=>floorUnlocked(k)).map(([k,E])=>`<label class="edgepick"><input type="radio" name="edgeSup" value="${k}" ${k===sup?"checked":""}><span><b>${esc(E.label)}</b><small class="muted">${esc(E.what)} · for the ${esc(k==="club"?ROLES.club.room:E.room)}</small></span></label>`).join("")}</div>
-    <p class="fl" style="margin-top:12px">3 · How long</p><div class="edgelens" role="radiogroup" aria-label="Session length">${EDGE_LENS.map(m=>`<label class="edgelen"><input type="radio" name="edgeLen" value="${m}" ${m===e.len?"checked":""}><span>${m} min</span></label>`).join("")}</div>
-    ${edgePreviewHTML(edgePreview(sw,sup,e.len||25,deep))}
-    <div class="actions" style="margin-top:12px"><button class="btn solid wide" data-act="edgeGo">SEND THEM OUT</button><button class="btn ghost" data-act="close">CANCEL</button></div>`);
-}
-function edgeSheetPick(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; return {who:v("edgeWho"),sup:v("edgeSup"),len:+v("edgeLen")||25}; }
-let edgeSupTouched=false;
-document.addEventListener("change",ev=>{ const t=ev.target; if(!t||!["edgeWho","edgeSup","edgeLen"].includes(t.name)) return;
-  if(t.name==="edgeSup") edgeSupTouched=true;
-  if(t.name==="edgeWho"&&!edgeSupTouched){ const w0=S.staff.find(x=>x.id===t.value), r=w0&&document.querySelector(`input[name=edgeSup][value=${edgeErrand(w0)}]`); if(r) r.checked=true; }
-  const p=edgeSheetPick(), w=S.staff.find(x=>x.id===p.who), box=$("edgePrev"); if(!w||!box||!p.sup) return;
-  box.outerHTML=edgePreviewHTML(edgePreview(w,p.sup,p.len,(edgeS().n+1)%4===0)); });
-function edgeStart(id,len,errand){
-  const e=edgeS(), w=S.staff.find(x=>x.id===id&&isHired(x)); if(!w) return;
-  errand=EDGE_ERR[errand]&&floorUnlocked(errand)?errand:edgeErrand(w);
-  const rl=fskLv(w,"run"), mins=Math.max(5,Math.round(len*(1-runSpeed(rl))));
-  const left=Object.keys(ROLES).find(sec=>workerFor(sec)===w)||null, deep=(e.n+1)%4===0, seed=(Math.random()*1e9)|0, rnd=edgeRnd(seed), ev=edgePickW(EDGE_EVENTS,rnd,deep,runLuck(rl));
-  if(typeof crewDrop==="function") crewDrop(w.id);
-  e.run={id:uid(),runner:w.id,errand,left,start:Date.now(),mins,len,rl,deep,seed,ev};
-  e.brk=null; e.len=len; e.lastRunner=w.id; e.lastSup=errand; e.seen=0;
-  addLog(`${w.name} went out for ${EDGE_ERR[errand].label.toLowerCase()} (${mins} minutes)${left?`. The ${SEC_NAME[left]} is unattended`:""}.`,"build");
-  closeSheet(); commit(); toast(`${w.name} is out on the Edge. Focus up: ${mins}:00.`); beep(520); setTimeout(()=>beep(780),110);
-}
-
-/* ---------- return ---------- */
+/* ---------- an old single run that was already out when the dive arrived: finish it the old way ---------- */
 function edgeHaul(r,full){
   const rnd=edgeRnd(r.seed^0x5bd1e995), w=S.staff.find(x=>x.id===r.runner), name=w?w.name:"Your runner", kind=r.errand;
   const len=r.len||r.mins, rl=r.rl||1;
@@ -5876,8 +5845,9 @@ setInterval(()=>{ if(!S) return; const e=S.edge; if(!e) return;
   if(e.run&&Date.now()>=edgeEnd(e.run)){ edgeFinish(true); return; }
   if(e.brk&&Date.now()>=e.brk.until){ e.brk=null; save(); if(tab==="shop") render(); edgePill(); toast("Break's over. Ready to run the Edge again?"); return; }
   if(e.pend&&$("veil").hidden&&!srv.open) edgeShowPend();
-  document.querySelectorAll("[data-edgecd]").forEach(el=>{ el.textContent=e.run?edgeFmt(edgeEnd(e.run)-Date.now()):e.brk?edgeFmt(e.brk.until-Date.now()):""; });
-  document.querySelectorAll("[data-edgebar]").forEach(el=>{ el.style.width=(e.run?edgeFrac(e.run)*100:0)+"%"; });
+  const cur=edgeRun();
+  document.querySelectorAll("[data-edgecd]").forEach(el=>{ el.textContent=cur?edgeFmt(edgeEnd(cur)-Date.now()):e.brk?edgeFmt(e.brk.until-Date.now()):""; });
+  document.querySelectorAll("[data-edgebar]").forEach(el=>{ el.style.width=(cur?edgeFrac(cur)*100:0)+"%"; });
   edgePill(); edgeLogRefresh();
 },1000);
 
@@ -5892,37 +5862,47 @@ function edgeShelfHTML(){ const e=edgeS(), T=EDGE_TIERS;
   <details class="sub"><summary>Lounge rack · ${e.rack.length}/${RACK_MAX} · vibe ${rackVibe()}</summary>${e.rack.length?`<ul class="hlist">${e.rack.slice().sort((a,b)=>b.tier-a.tier).map(b=>`<li class="hitem t${b.tier}"><span class="htier">${esc(T.club[b.tier][1])}</span><b>${esc(b.t)}</b></li>`).join("")}</ul>`:`<p class="hint">Send a lounge worker out for outfits and décor.</p>`}
     <p class="hint">+${Math.round(vibeTip()*100)}% tips at the bar and lounge (max 20%).</p></details>`; }
 function edgePanel(){
-  const e=edgeS(), r=e.run;
+  const e=edgeS(), d=typeof diveS==="function"&&diveS(), r=e.run;
+  if(d){ const w=diveRunner(d), th=diveTheme(d.phase==="focus"?d.block:d.block+1), focus=d.phase==="focus";
+    return `<section class="panel edgep on"><h2><span>${focus?`FLOOR ${d.block} · ${esc(th.name.toUpperCase())}${d.focus.boss?" · BOSS":""}`:`SAFEHOUSE · AFTER FLOOR ${d.block}`}</span><span>${esc(w?w.name:"")}</span></h2>
+      ${focus?`<button class="edgebig" data-act="edgeView" aria-label="Watch the floor"><span class="edgecd" data-edgecd>${edgeFmt(diveFocusEnd(d)-Date.now())}</span><span class="muted">${esc(w?w.name:"")} is clearing the floor · tap to watch</span></button>
+      <div class="edgebar"><i data-edgebar style="width:${diveFrac(d)*100}%"></i></div>`
+      :`<button class="btn solid wide" data-dive="open">CHOOSE: GO DEEPER OR EXTRACT</button>`}
+      ${diveMeters(d)}
+      <p class="hint" style="margin:6px 0 0">${d.bag.length} find${d.bag.length===1?"":"s"} in the bag · target: ${esc(EDGE_ERR[d.target].label)}${d.left?` · <span class="bad">the ${esc(SEC_NAME[d.left])} is short-staffed</span>`:""}</p>
+      ${focus?`<div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="edgeView">WATCH</button><button class="btn ghost" data-dive="quit">PULL OUT</button></div>`:""}</section>`; }
   if(r){ const w=S.staff.find(x=>x.id===r.runner), er=EDGE_ERR[r.errand];
     return `<section class="panel edgep on"><h2><span>RUNNING THE EDGE${r.deep?" · DEEP":""}</span><span>${esc(w?w.name:"")}</span></h2>
       <button class="edgebig" data-act="edgeView" aria-label="Watch the run"><span class="edgecd" data-edgecd>${edgeFmt(edgeEnd(r)-Date.now())}</span><span class="muted">${esc(w?w.name:"")} is out for ${esc(er.label.toLowerCase())} · tap to watch</span></button>
       <div class="edgebar"><i data-edgebar style="width:${edgeFrac(r)*100}%"></i></div>
-      ${r.left?`<p class="hint bad" style="margin:6px 0 0">The ${esc(SEC_NAME[r.left])} is unattended.</p>`:""}
       <div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="edgeView">WATCH THE RUN</button><button class="btn ghost" data-act="edgeQuit">PULL OUT</button></div></section>`; }
   const brk=e.brk&&Date.now()<e.brk.until;
-  return `<section class="panel edgep"><h2><span>RUNNING THE EDGE</span><span>${e.n} RUN${e.n===1?"":"S"} TODAY</span></h2>
-    ${brk?`<p style="margin:0 0 8px"><b class="acc">${e.brk.long?"Long break":"Break"} · <span data-edgecd>${edgeFmt(e.brk.until-Date.now())}</span></b> <span class="muted">Serve your clients.</span></p>`:`<p class="muted" style="margin:0 0 8px">Focus while anyone on the roster goes out for supplies.${(e.n+1)%4===0?" Next one is a Deep run.":""}</p>`}
-    <button class="btn solid wide" data-act="edgeStart">SEND A RUN</button>${edgeBoostLine()}${edgeShelfHTML()}</section>`;
+  return `<section class="panel edgep"><h2><span>RUNNING THE EDGE</span><span>${e.total||0} DIVE${(e.total||0)===1?"":"S"}</span></h2>
+    ${brk?`<p style="margin:0 0 8px"><b class="acc">${e.brk.long?"Long break":"Break"} · <span data-edgecd>${edgeFmt(e.brk.until-Date.now())}</span></b> <span class="muted">Serve your clients.</span></p>`:`<p class="muted" style="margin:0 0 8px">Focus while a runner dives the megabuilding for supplies, one floor per focus block.</p>`}
+    <button class="btn solid wide" data-act="edgeStart">START A DIVE</button>${edgeBoostLine()}${edgeShelfHTML()}</section>`;
 }
 /* floating pill on other tabs */
 function edgePill(){ let p=$("edgepill"); if(!p){ p=document.createElement("button"); p.id="edgepill"; p.className="edgepill"; p.dataset.act="edgeView"; document.body.appendChild(p); }
-  const e=S&&S.edge, r=e&&e.run, show=!!r&&tab!=="shop"&&!edgeViewIsOpen()&&!srv.open;
-  p.hidden=!show; if(show){ const w=S.staff.find(x=>x.id===r.runner); p.innerHTML=`<span class="dot"></span>${edgeFmt(edgeEnd(r)-Date.now())} · ${esc(w?w.name:"Runner")} on the Edge`; } }
+  const e=S&&S.edge, d=e&&e.dive, r=edgeRun(), show=(!!r||!!d)&&tab!=="shop"&&!edgeViewIsOpen()&&!srv.open;
+  p.hidden=!show; if(!show) return; const w=S.staff.find(x=>x.id===(d?d.runner:r.runner));
+  if(d&&d.phase==="safe"){ p.dataset.act=""; p.dataset.dive="open"; p.innerHTML=`<span class="dot"></span>Safehouse · ${esc(w?w.name:"Runner")} · choose`; return; }
+  p.dataset.act="edgeView"; delete p.dataset.dive; p.innerHTML=`<span class="dot"></span>${edgeFmt(edgeEnd(r)-Date.now())} · ${esc(w?w.name:"Runner")}${d?` · floor ${d.block}`:" on the Edge"}`; }
 
 /* ---------- Edge view (live run) ---------- */
 let edgeRAF=0, edgeLogN=-1;
 const edgeViewIsOpen=()=>{ const v=$("edgeview"); return !!v&&!v.hidden; };
 function edgeViewOpen(){ const r=edgeRun(); if(!r){ toast("Nobody's out right now.", true); return; }
   let v=$("edgeview"); if(!v){ v=document.createElement("div"); v.id="edgeview"; v.className="edgeview"; v.setAttribute("role","dialog"); v.setAttribute("aria-label","Running the Edge"); document.body.appendChild(v); }
-  const w=S.staff.find(x=>x.id===r.runner), er=EDGE_ERR[r.errand];
-  v.innerHTML=`<div class="evtop"><button class="btn ghost smallbtn" data-act="edgeViewClose">‹ SHOP</button><span class="px">RUNNING THE EDGE${r.deep?" · DEEP RUN":""}</span></div>
+  const w=S.staff.find(x=>x.id===r.runner), er=EDGE_ERR[r.errand], stops=r.stops||er.stops, d=r.dive?diveS():null;
+  v.innerHTML=`<div class="evtop"><button class="btn ghost smallbtn" data-act="edgeViewClose">‹ SHOP</button><span class="px">${r.title?esc(r.title):`RUNNING THE EDGE${r.deep?" · DEEP RUN":""}`}</span></div>
     <div class="evstage"><canvas id="edgeCanvas" width="640" height="360"></canvas></div>
-    <div class="evinfo"><div><b>${esc(w?w.name:"Runner")}</b> <span class="muted">· ${esc(er.label)} run · ${r.mins} min</span></div><span class="edgecd" data-edgecd>${edgeFmt(edgeEnd(r)-Date.now())}</span></div>
-    <div class="edgebar route"><i data-edgebar style="width:${edgeFrac(r)*100}%"></i>${EDGE_STOPS.map((s,i)=>`<em style="left:${s.at*100}%" title="${esc(er.stops[i])}"></em>`).join("")}</div>
-    <div class="evstops">${er.stops.map((s,i)=>`<span>${i+1}. ${esc(s)}</span>`).join("")}</div>
-    ${r.left?`<p class="hint bad" style="margin:4px 0 0">The ${esc(SEC_NAME[r.left])} is unattended.</p>`:""}
+    <div class="evinfo"><div><b>${esc(w?w.name:"Runner")}</b> <span class="muted">· ${d?`diving for ${esc(er.label.toLowerCase())}`:`${esc(er.label)} run`} · ${r.mins} min</span></div><span class="edgecd" data-edgecd>${edgeFmt(edgeEnd(r)-Date.now())}</span></div>
+    <div class="edgebar route"><i data-edgebar style="width:${edgeFrac(r)*100}%"></i>${EDGE_STOPS.map((s,i)=>`<em style="left:${s.at*100}%" title="${esc(stops[i])}"></em>`).join("")}</div>
+    <div class="evstops">${stops.map((s,i)=>`<span>${i+1}. ${esc(s)}</span>`).join("")}</div>
+    ${d?diveMeters(d):""}
+    ${r.left?`<p class="hint bad" style="margin:4px 0 0">The ${esc(SEC_NAME[r.left])} is short-staffed.</p>`:""}
     <ol class="evlog" id="edgeLog" aria-live="polite"></ol>
-    <div class="actions"><button class="btn ghost" data-act="edgeQuit">PULL OUT EARLY</button></div>`;
+    <div class="actions">${d?`<button class="btn ghost" data-dive="quit">PULL OUT</button>`:`<button class="btn ghost" data-act="edgeQuit">PULL OUT EARLY</button>`}</div>`;
   v.hidden=false; document.body.classList.add("edgeopen"); edgeLogN=-1; edgeLogRefresh(); edgePill();
   cancelAnimationFrame(edgeRAF); const loop=t=>{ if(!edgeViewIsOpen()) return; edgeDraw(t); edgeRAF=requestAnimationFrame(loop); }; edgeRAF=requestAnimationFrame(loop);
 }
@@ -5936,6 +5916,7 @@ function edgePos(p){
   return {d:0,moving:false,dir:-1,seg:K.length};
 }
 function edgeLogLines(r){
+  if(r.dive) return diveLogLines(diveS());
   const rnd=edgeRnd(r.seed^0x1234567), w=S.staff.find(x=>x.id===r.runner), n=w?w.name:"Your runner", pk2=a=>a[Math.floor(rnd()*a.length)], er=EDGE_ERR[r.errand];
   const stopL=EDGE_LINES.stop[r.errand]||EDGE_LINES.stop.cafe, E=EDGE_EVENTS[r.ev]||EDGE_EVENTS.quiet, tease=EDGE_LINES.tease[E.good];
   const L=[[.01,pk2(EDGE_LINES.leave)],[.09,pk2(EDGE_LINES.walk)],[.17,`${n} reaches the ${er.stops[0].toLowerCase()}.`],[.19,stopL[0]],[.32,pk2(EDGE_LINES.walk)],
@@ -5951,7 +5932,7 @@ function edgeHash(i){ let x=Math.imul(i^0x9e3779b9,0x85ebca6b); x^=x>>>13; x=Mat
 function edgeLayer(g,ref,cam,speed,W,H){ const src=resolveArt(ref); if(!src) return false; const im=imgFor(src); if(!(im.complete&&im.naturalWidth)) return true;
   const h=H, w=im.naturalWidth*h/im.naturalHeight, off=((cam*speed)%w+w)%w; g.imageSmoothingEnabled=false; for(let x=-off;x<W;x+=w) g.drawImage(im,Math.round(x),0,Math.ceil(w)+1,h); return true; }
 function edgeDraw(now){
-  const cv=$("edgeCanvas"), r=edgeRun(); if(!cv||!r) return; const g=cv.getContext("2d"), W=640, H=360, art=edgeS().art, night=clockSide()==="night", col=EDGE_PAL[r.errand]||"#ff4fa3";
+  const cv=$("edgeCanvas"), r=edgeRun(); if(!cv||!r) return; const g=cv.getContext("2d"), W=640, H=360, art=edgeS().art, night=clockSide()==="night", col=r.pal||EDGE_PAL[r.errand]||"#ff4fa3";
   const p=edgeFrac(r), pos=edgePos(p), cam=pos.d-W*.5, GROUND=300;
   g.imageSmoothingEnabled=false;
   /* sky */
@@ -5983,7 +5964,7 @@ function edgeDraw(now){
     for(let k=0;k<6;k++){ g.fillStyle=k%2?col:(night?"#f2e6ff":"#fff7ea"); g.fillRect(x-76+k*26,GROUND-116,26,14); }
     g.fillStyle=night?"#140d24":"#5d5266"; g.fillRect(x-60,GROUND-96,120,96);
     g.fillStyle=col+"aa"; for(let k=0;k<5;k++) g.fillRect(x-52+k*22,GROUND-52+(k%2)*6,16,12);
-    const nm=pxs(er.stops[i]).toUpperCase(), sc=nm.length>12?1:2, tw=textW(nm,sc); g.fillStyle="#0a0812"; g.fillRect(x-tw/2-4,GROUND-150,tw+8,sc*5+8); pixText(g,nm,Math.round(x-tw/2),GROUND-146,col,sc); });
+    const nm=pxs((r.stops||er.stops)[i]).toUpperCase(), sc=nm.length>12?1:2, tw=textW(nm,sc); g.fillStyle="#0a0812"; g.fillRect(x-tw/2-4,GROUND-150,tw+8,sc*5+8); pixText(g,nm,Math.round(x-tw/2),GROUND-146,col,sc); });
   /* front: street */
   if(!edgeLayer(g,art.fg,cam,1,W,H)){
     g.fillStyle=night?"#0e0b18":"#3a3540"; g.fillRect(0,GROUND,W,H-GROUND);
@@ -6002,7 +5983,7 @@ function edgeDraw(now){
   else { const sh=moving?{src:STAFF_SPRITE.walk,n:6}:{src:STAFF_SPRITE.idle,n:4}; scnSheet(g,sh,Math.floor(now/(moving?125:420)),W*.5,GROUND+6,150,dir,3/72,false); }
   g.fillStyle="rgba(0,0,0,.35)"; g.fillRect(W*.5-22,GROUND+4,44,4);
   /* labels */
-  const tag=pxs(`${w?w.name:"RUNNER"} - ${pos.moving?(pos.dir>0?"HEADING OUT":"HEADING HOME"):"AT A STOP"}`).toUpperCase(), tw=textW(tag,2);
+  const tag=pxs(`${w?w.name:"RUNNER"} - ${pos.moving?(r.dive?"EXPLORING":pos.dir>0?"HEADING OUT":"HEADING HOME"):(r.dive?"SEARCHING":"AT A STOP")}`).toUpperCase(), tw=textW(tag,2);
   g.fillStyle="rgba(10,8,18,.8)"; g.fillRect(8,8,tw+14,20); pixText(g,tag,15,13,col,2);
 }
 
@@ -6011,7 +5992,7 @@ function edgeDevPanel(){
   const a=edgeS().art, slot=(k,label,hint)=>{ const v=k.indexOf("stop:")===0?(a.stops||{})[k.slice(5)]:a[k], ref=v&&(v.ref||v), src=resolveArt(ref);
     return `<div class="edgeslot"><div class="esthumb">${src?`<img src="${src}" alt="">`:`<span class="muted">—</span>`}</div><div class="esinfo"><b>${esc(label)}</b><small class="muted">${esc(hint)}${v&&v.n?` · ${v.n} frames`:""}</small>
       <div class="actions" style="margin-top:4px"><label class="btn ghost smallbtn">${src?"REPLACE":"UPLOAD"}<input type="file" accept="image/*" hidden data-edgeup="${k}"></label>${src?`<button class="btn ghost smallbtn" data-act="edgeArtClear" data-id="${k}">CLEAR</button>`:""}</div></div></div>`; };
-  return `<section class="panel fold"><h2><span>RUNNING THE EDGE · ART</span><span>PLACEHOLDERS</span></h2>
+  return `${diveThemesPanel()}<section class="panel fold"><h2><span>RUNNING THE EDGE · ART</span><span>PLACEHOLDERS</span></h2>
     <p class="muted" style="margin:0 0 10px">Everything in the Edge view is drawn by code until you load your own. Sheets are one row of frames; the frame count is detected for you.</p>
     <p class="alabel">RUNNER</p>${slot("walk","Walking sheet","Used while the runner moves")}${slot("idle","Standing sheet","Used at stops")}
     <div class="rowflex"><div><label class="fl" for="edgeH">Runner height</label><input class="field" id="edgeH" type="number" min="60" max="300" value="${+a.h||150}"></div>
@@ -6019,7 +6000,7 @@ function edgeDevPanel(){
     <label class="checkrow" style="margin-top:6px"><input type="checkbox" id="edgeFlip" ${a.walk&&a.walk.flip?"checked":""}> Sheets face left</label>
     <p class="hint">No sheet here? Each runner uses their own walk/standing sheet from Dev › Sprites, then the built-in barista.</p>
     <p class="alabel" style="margin-top:10px">STREET (scrolls in layers)</p>${slot("back","Sky + far skyline","Slowest layer · wide images tile")}${slot("mid","Storefronts","Middle layer")}${slot("fg","Street","Front layer · use transparency above the ground")}
-    <p class="alabel" style="margin-top:10px">STOPS</p>${Object.keys(EDGE_ERR).map(k=>EDGE_ERR[k].stops.map((s,i)=>slot("stop:"+k+i,s,EDGE_ERR[k].label+" run · stop "+(i+1))).join("")).join("")}
+    <p class="alabel" style="margin-top:10px">STOPS (old single runs)</p>${Object.keys(EDGE_ERR).map(k=>EDGE_ERR[k].stops.map((s,i)=>slot("stop:"+k+i,s,EDGE_ERR[k].label+" run · stop "+(i+1))).join("")).join("")}
   </section>`;
 }
 document.addEventListener("change",ev=>{ const t=ev.target; if(!t) return;
@@ -6038,8 +6019,7 @@ document.addEventListener("change",ev=>{ const t=ev.target; if(!t) return;
 /* ---------- actions ---------- */
 document.addEventListener("click",ev=>{ const el=ev.target.closest("[data-act]"); if(!el) return; const a=el.dataset.act;
   switch(a){
-    case "edgeStart": edgeStartSheet(); break;
-    case "edgeGo": { const p=edgeSheetPick(); if(!p.who){ toast("Pick who goes out.", true); return; } edgeStart(p.who,p.len,p.sup); break; }
+    case "edgeStart": diveSetupSheet(); break;
     case "edgeView": edgeViewOpen(); break;
     case "edgeViewClose": edgeViewClose(); render(); break;
     case "edgeQuit": { const r=edgeRun(); if(!r) return; if(el.dataset.arm!=="1"){ el.dataset.arm="1"; el.textContent=edgeFrac(r)>=.5?"TAP AGAIN · HALF A HAUL":"TAP AGAIN · COMES BACK EMPTY"; setTimeout(()=>{ if(el.isConnected){ el.dataset.arm=""; el.textContent="PULL OUT"+(el.closest(".edgeview")?" EARLY":""); } },4000); return; } edgeFinish(false,true); break; }
@@ -6175,7 +6155,7 @@ function artPackContent(){
     workers:S.staff.map(apWorker),
     favors:S.favors.deck, prog:S.prog, wardrobe:S.wardrobe, lines:S.lines||null,
     sprites:S.sprites||{}, scenes:S.scenes||{}, scnStaffH:S.scnStaffH, patronDefs:S.patronDefs||[], patronOff:S.patronOff||{},
-    jobs:S.jobs||null, charmMoves:(S.charm&&S.charm.moves)||null,
+    jobs:S.jobs||null, diveThemes:S.diveThemes||null, charmMoves:(S.charm&&S.charm.moves)||null,
     edgeArt:(S.edge&&S.edge.art)||null, edgeScenes:(S.edge&&S.edge.scenes)||null };
   return JSON.parse(JSON.stringify(c));
 }
@@ -6209,7 +6189,7 @@ function importArtPack(text){
   if(c.scnStaffH) S.scnStaffH=c.scnStaffH;
   if(c.patronDefs) S.patronDefs=apMergeById(S.patronDefs,c.patronDefs);
   if(c.patronOff) S.patronOff=c.patronOff;
-  if(c.jobs) S.jobs=c.jobs;
+  if(c.jobs) S.jobs=c.jobs; if(Array.isArray(c.diveThemes)) S.diveThemes=c.diveThemes;
   if(c.charmMoves&&S.charm) S.charm.moves=apMergeById(S.charm.moves,c.charmMoves);
   if(c.edgeArt&&S.edge) S.edge.art=Object.assign(S.edge.art||{},c.edgeArt);
   if(c.edgeScenes&&S.edge) S.edge.scenes=apMergeById(S.edge.scenes,c.edgeScenes);
@@ -6581,9 +6561,9 @@ const fskNeed=lv=>Math.round(20*Math.pow(Math.max(1,lv),1.5));
 /* serve XP per grade, for the counter worker (helpers get half) */
 const FSK_SERVE={perfect:6,close:4,miss:2};
 /* Run perks, unlocked by Run level */
-const RUN_PERKS=[[2,"Runs take 5% less time"],[3,"Rare finds +10%"],[4,"+1 item per run"],[5,"Signed / designer finds +5%"],[6,"Runs take 10% less time"],
-  [7,"Better luck on the road"],[8,"+1 item per run"],[9,"Rare finds +10% more"],[10,"Signed / designer +5% more, runs take 15% less time"]];
-const runSpeed=lv=>lv>=10?.15:lv>=6?.10:lv>=2?.05:0;
+const RUN_PERKS=[[2,"Heat builds 5% slower"],[3,"Rare finds +10%"],[4,"+1 item per run"],[5,"Signed / designer finds +5%"],[6,"Heat builds 10% slower"],
+  [7,"Better luck on the road"],[8,"+1 item per run"],[9,"Rare finds +10% more"],[10,"Signed / designer +5% more, Heat builds 15% slower"]];
+const runSpeed=lv=>/* Heat builds this much slower */lv>=10?.15:lv>=6?.10:lv>=2?.05:0;
 const runItems=lv=>(lv>=4?1:0)+(lv>=8?1:0);
 const runRare=lv=>(lv>=3?10:0)+(lv>=9?10:0);
 const runSigned=lv=>(lv>=5?5:0)+(lv>=10?5:0);
@@ -6644,7 +6624,7 @@ function shiftAssign(sec,slot,id){
   shiftClear(id); placeWorker(w,sec);
   arr[slot-1]=id; S.crew[sec]=arr.filter(Boolean).slice(0,Math.max(0,shiftCap()-1));
 }
-const shiftWhere=w=>{ const s=shiftOf(w); return s?`${s.slot===0?"at the":"helping at the"} ${ROLES[s.sec].room}${s.slot===0?" counter":""}`:"off shift"; };
+const shiftWhere=w=>{ if(w&&w.restDay===today()) return "resting today"; const s=shiftOf(w); return s?`${s.slot===0?"at the":"helping at the"} ${ROLES[s.sec].room}${s.slot===0?" counter":""}`:"off shift"; };
 function shiftEditor(sec,compact){
   if(floorLocked(sec)) return compact?"":`<div class="shiftfloor locked"><div class="shifthd"><b>🔒 ${esc(SEC_NAME[sec])}</b><button class="linkbtn" data-floor="sheet" data-id="${sec}">${floorReqLine(sec)} ›</button></div></div>`;
   const cap=shiftCap(), team=S.staff.filter(w=>isHired(w)&&w.id!==edgeOutId()), lead=workerFor(sec), hs=crewHelpers(sec), js=venueJobs(sec);
@@ -6654,7 +6634,7 @@ function shiftEditor(sec,compact){
     const cur=i===0?lead:hs[i-1];
     if(i>0&&!lead&&!cur) break;
     const opts=team.map(w=>{ const s=shiftOf(w), note=s&&!(s.sec===sec&&s.slot===i)?` (now: ${SEC_NAME[s.sec]})`:"";
-      return `<option value="${w.id}" ${w===cur?"selected":""}>${esc(w.name)} · ${esc(fskName(sec))} Lv ${fskLv(w,sec)}${note}</option>`; }).join("");
+      return `<option value="${w.id}" ${w===cur?"selected":""}>${esc(w.name)} · ${esc(fskName(sec))} Lv ${fskLv(w,sec)}${note}${w.restDay===today()?" (resting today)":""}</option>`; }).join("");
     h+=`<div class="shiftslot"><span class="slotlbl">${i===0?"Counter":"Helper "+i}</span>
       <label class="srt" for="ss-${sec}-${i}">${i===0?"Counter":"Helper "+i} on the ${ROLES[sec].room}</label><select class="field shiftsel" id="ss-${sec}-${i}" data-ssec="${sec}" data-sslot="${i}"><option value="">— nobody —</option>${opts}</select>
       ${cur?`<label class="srt" for="sj-${sec}-${i}">${esc(cur.name)}'s job</label><select class="field shiftsel jobsel" id="sj-${sec}-${i}" data-sjob="${cur.id}">${js.map(j=>`<option value="${j.id}" ${jobOf(cur).id===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`:""}</div>`;
@@ -6929,6 +6909,311 @@ function taskDockPin(){
 if(window.visualViewport){ visualViewport.addEventListener("resize",taskDockPin); visualViewport.addEventListener("scroll",taskDockPin); }
 window.addEventListener("scroll",taskDockPin,{passive:true}); window.addEventListener("orientationchange",()=>setTimeout(taskDockPin,300));
 { const _render2=render; render=function(){ const r=_render2.apply(this,arguments); taskDockPin(); requestAnimationFrame(taskDockPin); setTimeout(taskDockPin,250); return r; }; }
+
+/* ================= THE DIVE: Running the Edge as a focus-timer dungeon dive =================
+   Pick a runner and a target floor (and optionally the task you're focusing on). Each focus block, the runner
+   clears one floor of the megabuilding on their own; each break is a safehouse stop where you go deeper or extract.
+   Every 4th block is a boss floor. Loot is the shop's four supplies, with the target floor's supply weighted up.
+   Heat measures distraction during focus (phone-down mode: only fiddling with the shop counts, not locking the phone).
+   Timing is worked out from the clock, so closing the app never breaks a dive; it never starts a focus block on its own. */
+
+/* ---------- settings (all editable in Dev › Tools) ---------- */
+const DIVE_DEF={focus:25,brk:5,longBrk:15,bossEvery:4,targetW:2,rarePerDepth:3,bossRare:10,bossSigned:5,pity:3,unid:30,
+  hp:100,badMin:15,badMax:30,bossDmg:40,heal:40,heatPer10s:1,heatCool:20,heatWorse:50,heatForce:90,autoExtract:120,
+  pScanner:120,pMedkit:80,pCloak:100,pLockpick:150,taskBonus:1,xpFloor:20,xpBoss:40,phoneDown:true};
+const DIVE_CFG_INFO=[
+  ["focus","Focus block (min)",5,120],["brk","Break (min)",1,60],["longBrk","Long break after a boss (min)",1,90],["bossEvery","Boss every Nth floor",2,12],
+  ["targetW","Target floor weight (× the others)",1,10],["rarePerDepth","Rare-or-better per extra floor (%)",0,20],["bossRare","Boss: extra rare chance (%)",0,50],["bossSigned","Boss: extra top-tier chance (%)",0,30],
+  ["pity","Bad-luck protection: guaranteed target find after N misses",1,10],["unid","Unidentified finds (%)",0,100],
+  ["hp","Runner health",20,500],["badMin","Bad event damage, low",0,100],["badMax","Bad event damage, high",0,150],["bossDmg","Boss damage",0,200],["heal","Safehouse heal",0,200],
+  ["heatPer10s","Heat per 10 s of distraction",0,10],["heatCool","Heat cooled at each safehouse",0,100],["heatWorse","Heat: worse events + half target boost from",1,100],["heatForce","Heat: forced extraction at",1,100],
+  ["autoExtract","Auto-extract after waiting at the safehouse (min)",10,1440],
+  ["pScanner","Scanner price ₵",0,99999],["pMedkit","Medkit price ₵",0,99999],["pCloak","Cooling cloak price ₵",0,99999],["pLockpick","Lockpick price ₵",0,99999],
+  ["taskBonus","Linked task finished: extra rolls",0,5],["xpFloor","Run XP per floor",0,500],["xpBoss","Run XP per boss",0,1000]];
+function dc(k){ const v=S&&S.diveCfg&&S.diveCfg[k]; return v===undefined||v===null||v===""?DIVE_DEF[k]:v; }
+const DIVE_KINDS=["cafe","books","bar","club"];   /* the full loot table: every floor's supply */
+const DIVE_THEMES=[
+  {id:"market",name:"Neon Market",pal:"#ff4fa3",rooms:["Noodle stalls","Bootleg arcade","Rooftop bazaar"],boss:"the market boss and her enforcers",
+   lines:["{n} weaves between steaming noodle stalls.","A holo-ad follows {n} down the aisle.","{n} haggles with a vendor selling glowing fish.","Someone's selling memories by the gram. {n} keeps walking."]},
+  {id:"metro",name:"Flooded Metro",pal:"#3fd0c9",rooms:["Sunken platform","Drowned carriages","Pump room"],boss:"the thing living in the old tunnels",
+   lines:["{n} wades through knee-deep water.","An old train announcement crackles to life.","{n} balances along a rusted rail.","Something splashes in the dark. {n} doesn't stop to check."]},
+  {id:"clinic",name:"Black Clinic",pal:"#7cff6b",rooms:["Waiting room","Cold storage","Back surgery"],boss:"the ripperdoc who runs the place",
+   lines:["{n} slips past a sleeping orderly.","The fridges hum. {n} counts the doors.","{n} pockets a sealed case from a shelf.","A heart monitor beeps somewhere. Nobody's watching it."]},
+  {id:"servers",name:"Server Farms",pal:"#b26bff",rooms:["Cooling stacks","Cable maze","Admin cage"],boss:"a security AI with a grudge",
+   lines:["{n} ducks under a bundle of cables.","The fans roar. {n} can't hear their own steps.","{n} pulls a drive from a dead rack.","Blue light everywhere. {n} keeps their head low."]},
+  {id:"labs",name:"Corpo Labs",pal:"#ffb347",rooms:["Clean room","Prototype vault","Executive floor"],boss:"the head of corporate security",
+   lines:["{n} badges through with a borrowed keycard.","Glass walls, white floors. {n} feels very visible.","{n} lifts something shiny off a lab bench.","An elevator dings. {n} hides behind a plant."]}];
+function diveTheme(block){ const t=DIVE_THEMES[(Math.max(1,block)-1)%DIVE_THEMES.length], nm=(S&&S.diveThemes||[])[(Math.max(1,block)-1)%DIVE_THEMES.length]; return Object.assign({},t,{name:nm&&String(nm).trim()||t.name}); }
+const DIVE_EVENTS={
+  quiet:{w:30,good:0,title:"Clean floor",text:"{n} cleared the floor without a scratch."},
+  cache:{w:12,good:1,title:"Hidden cache",text:"{n} found a stash behind a panel. +1 find."},
+  upgrade:{w:10,good:1,title:"Lucky find",text:"{n} spotted something better than it looked. One find upgraded."},
+  stairs:{w:10,good:1,title:"Service stairs",text:"{n} learned a back route. Bonus Run XP."},
+  regular:{w:8,good:1,title:"Someone tagged along",text:"A local wants to see the shop. +1 client when you extract."},
+  vip:{w:3,good:1,title:"Ran into a VIP",text:"{n} talked up the shop to someone important. +1 VIP client when you extract."},
+  drone:{w:8,good:-1,title:"Drone tail",text:"A corp drone tailed {n}. They dumped a find to lose it and took a few hits."},
+  ambush:{w:8,good:-1,title:"Ambush",text:"Scavengers jumped {n}. They got away, bruised."},
+  trap:{w:5,good:-1,title:"Tripwire",text:"{n} set off an alarm. Hurt, and the floor's on alert."}};
+const DIVE_GEAR={scanner:{name:"Scanner",desc:"Identifies every find for the rest of this dive",price:"pScanner"},
+  medkit:{name:"Medkit",desc:"Heals 60 right now",price:"pMedkit"},
+  cloak:{name:"Cooling cloak",desc:"−25 Heat now, and Heat builds half as fast this dive",price:"pCloak"},
+  lockpick:{name:"Lockpick",desc:"+1 find on the next floor",price:"pLockpick"}};
+
+/* ---------- state ---------- */
+const diveS=()=>S&&S.edge&&S.edge.dive||null;
+const diveRunner=d=>d&&S.staff.find(w=>w.id===d.runner);
+const diveTiers=k=>k==="books"?EDGE_TIERS.books:k==="club"?EDGE_TIERS.club:[["fresh","Fresh",1],["spec","Specialty",3],["prime","Prime",8]];
+const isResting=w=>!!w&&w.restDay===today();
+/* who is out, and which counter they left: used by workerFor, shifts and the away message */
+function edgeOut(){ const d=diveS(); if(d) return {runner:d.runner,left:d.left}; const r=S&&S.edge&&S.edge.run; return r?{runner:r.runner,left:r.left}:null; }
+const diveFocusEnd=d=>d.focus.start+d.focus.mins*60000;
+const diveFrac=d=>d&&d.phase==="focus"?Math.max(0,Math.min(1,(Date.now()-d.focus.start)/(d.focus.mins*60000))):0;
+const diveIsBoss=b=>b>0&&b%Math.max(1,dc("bossEvery"))===0;
+function diveLog(d,t,k){ d.log=d.log||[]; d.log.unshift({at:Date.now(),t,k:k||""}); if(d.log.length>60) d.log.length=60; }
+
+/* ---------- odds ---------- */
+function diveTargetWeight(d,rl){ const boost=(1+.1*(rl-1)+.05*Math.max(0,d.depth))*((d.heat||0)>=dc("heatWorse")?.5:1); return 1+(dc("targetW")-1)*boost; }
+function diveKindWeights(d,rl){ return DIVE_KINDS.map(k=>[k,k===d.target?diveTargetWeight(d,rl):1]); }
+function diveTierOdds(d,rl,boss,bump){ const depth=Math.max(0,d.depth); let ra=25+runRare(rl)+dc("rarePerDepth")*depth+(boss?dc("bossRare"):0)+(bump?10:0), sg=5+runSigned(rl)+(boss?dc("bossSigned"):0)+(bump?5:0)+Math.floor(depth/4)*2;
+  ra=Math.min(80,ra); sg=Math.min(40,sg); return [Math.max(0,100-ra-sg),ra,sg]; }
+function divePreview(w,target,focus,startBlock){ const rl=fskLv(w,"run"), d={target,depth:0,heat:0}, kw=diveKindWeights(d,rl), tot=kw.reduce((a,x)=>a+x[1],0), o=diveTierOdds(d,rl,false,false);
+  return {rolls:1+(focus>=45?1:0)+runItems(rl),targetPct:Math.round(kw.find(x=>x[0]===target)[1]/tot*100),rarePct:o[1]+o[2],bossAt:dc("bossEvery"),hp:dc("hp"),rl}; }
+
+/* ---------- one find ---------- */
+function diveMakeItem(kind,tier,rnd,d){
+  const it={id:uid(),kind,tier};
+  if(kind==="cafe"||kind==="bar"){ const P=EDGE_PANTRY[kind], list=tier>=1?P.spec:P.norm; it.name=list[Math.floor(rnd()*list.length)]; it.uses=3+2*tier; it.pct=[.20,.35,.45][tier]; it.spec=tier>=1; }
+  else if(kind==="books"){ const have=new Set(edgeS().shelf.map(b=>b.t).concat((d&&d.bag||[]).map(b=>b.name))); let pool=EDGE_BOOKS.filter(b=>!have.has(b[0])); if(!pool.length) pool=EDGE_BOOKS; const b=pool[Math.floor(rnd()*pool.length)]; it.name=b[0]; it.a=b[1]; it.g=b[2]; }
+  else { const pool=EDGE_RACK[["common","rare","signed"][tier]]; it.name=pool[Math.floor(rnd()*pool.length)]; }
+  return it; }
+function diveRoll(d,rnd,rl,boss,bump){
+  let kind;
+  if((d.pity||0)>=dc("pity")) kind=d.target;
+  else { const kw=diveKindWeights(d,rl), tot=kw.reduce((a,x)=>a+x[1],0); let r=rnd()*tot; kind=kw[kw.length-1][0]; for(const [k,wt] of kw){ r-=wt; if(r<=0){ kind=k; break; } } }
+  d.pity=kind===d.target?0:(d.pity||0)+1;
+  const o=diveTierOdds(d,rl,boss,bump), r2=rnd()*100, tier=r2<o[0]?0:r2<o[0]+o[1]?1:2;
+  const it=diveMakeItem(kind,tier,rnd,d); if(!d.gear.scanner&&rnd()*100<dc("unid")) it.unid=true; return it; }
+
+/* ---------- start ---------- */
+function diveCanRun(w){ return isHired(w)&&!isResting(w); }
+function diveStart(id,target,focus,taskId){
+  const e=edgeS(); if(diveS()||e.run){ toast("Someone's already out.", true); return false; }
+  const w=S.staff.find(x=>x.id===id&&diveCanRun(x)); if(!w){ toast("Pick someone who isn't resting.", true); return false; }
+  if(!floorUnlocked(target)) target="cafe";
+  const left=Object.keys(ROLES).find(sec=>workerFor(sec)===w)||null; crewDrop(w.id);
+  const d={id:uid(),runner:w.id,target,left,task:taskId||null,taskDone:false,taskBonus:0,started:Date.now(),focusMin:Math.max(5,Math.min(120,Math.round(+focus||dc("focus")))),
+    depth:0,block:0,phase:"safe",heat:0,heatMs:0,hp:dc("hp"),bag:[],pity:0,gear:{},clients:0,vip:0,xp:0,log:[]};
+  e.dive=d; e.lastRunner=w.id; e.lastSup=target; e.len=d.focusMin;
+  diveLog(d,`${w.name} heads into the megabuilding for ${EDGE_ERR[target].label.toLowerCase()}.`);
+  addLog(`${w.name} started a dive for ${EDGE_ERR[target].label.toLowerCase()}${left?`. The ${SEC_NAME[left]} is short-staffed`:""}.`,"build");
+  diveGoDeeper(true); return true; }
+function diveGoDeeper(first){
+  const d=diveS(); if(!d||d.phase!=="safe") return;
+  if((d.heat||0)>=dc("heatForce")){ toast("Too much Heat. Extract now.", true); return; }
+  d.block++; const boss=diveIsBoss(d.block), th=diveTheme(d.block);
+  d.focus={start:Date.now(),mins:d.focusMin,boss,seed:(Math.random()*1e9)|0,theme:th.id}; d.phase="focus"; d.safe=null; d.heatMs=0;
+  diveLog(d,`Floor ${d.block}: ${th.name}${boss?` · BOSS: ${th.boss}`:""}.`,boss?"boss":"");
+  closeSheet(); commit(); if(!first) toast(`Floor ${d.block}: ${th.name}. Focus up: ${d.focusMin}:00.`); else toast(`${diveRunner(d).name} is in. Focus up: ${d.focusMin}:00.`);
+  try{ beep(520); setTimeout(()=>beep(boss?620:780),110); }catch(e){} }
+
+/* the floor's event odds: bad luck is rarer with Run skill, and twice as likely at high Heat */
+function diveEventWeights(d,rl){ const hot=(d.heat||0)>=dc("heatWorse"); return Object.entries(DIVE_EVENTS).map(([k,E])=>[k,E.w*(E.good<0?runLuck(rl)*(hot?2:1):1)]); }
+/* ---------- a floor is cleared (end of a focus block) ---------- */
+function diveResolveBlock(at){
+  const d=diveS(); if(!d||d.phase!=="focus") return; const f=d.focus, w=diveRunner(d), n=w?w.name:"Your runner", rl=w?fskLv(w,"run"):1;
+  const rnd=edgeRnd(f.seed^0x5bd1e995), th=diveTheme(d.block), boss=f.boss;
+  let rolls=1+(f.mins>=45?1:0)+runItems(rl)+(boss?1:0)+(d.gear.lockpick?1:0)+(d.taskBonus||0); const bump=(d.taskBonus||0)>0;
+  d.gear.lockpick=false; d.taskBonus=0;
+  const ws=diveEventWeights(d,rl), tot=ws.reduce((a,x)=>a+x[1],0);
+  let r=rnd()*tot, ev="quiet"; for(const [k,wt] of ws){ r-=wt; if(r<=0){ ev=k; break; } }
+  if(ev==="cache") rolls++;
+  const found=[]; for(let i=0;i<rolls;i++) found.push(diveRoll(d,rnd,rl,boss,bump&&i===0));
+  if(ev==="upgrade"&&found.length){ const lo=found.reduce((a,b)=>b.tier<a.tier?b:a,found[0]); if(lo.tier<2){ const up=diveMakeItem(lo.kind,lo.tier+1,rnd,d); up.unid=lo.unid; found[found.indexOf(lo)]=up; } }
+  let dmg=0; const soft=Math.max(.4,1-.03*(rl-1));
+  if(DIVE_EVENTS[ev].good<0){ dmg=Math.round((dc("badMin")+rnd()*(dc("badMax")-dc("badMin")))*soft); if(ev==="trap") dmg=Math.round(dmg*.6); }
+  if(ev==="drone"&&found.length>1) found.pop();
+  if(ev==="trap") d.heat=Math.min(100,(d.heat||0)+10);
+  if(boss) dmg+=Math.round(dc("bossDmg")*soft);
+  if(ev==="regular") d.clients++; if(ev==="vip") d.vip++;
+  d.bag.push(...found); d.depth++; d.hp=Math.max(0,d.hp-dmg);
+  const xp=Math.round(dc("xpFloor")*f.mins/25*(ev==="stairs"?1.5:1))+(boss?dc("xpBoss"):0); d.xp+=xp;
+  if(w){ const up=fskGain(w,"run",xp); if(up){ diveLog(d,up,"good"); setTimeout(()=>toast(up),600); } workerXP(w,"perfect",f.mins/25); }
+  const E=DIVE_EVENTS[ev]; d.last={block:d.block,theme:th.name,boss,bossName:boss?th.boss:"",ev:{title:E.title,text:E.text.replace(/\{n\}/g,n),good:E.good},dmg,found:found.map(x=>x.id),xp};
+  diveLog(d,`${E.title}${dmg?` · −${dmg} health`:""} · ${found.length} find${found.length===1?"":"s"}.`,E.good<0?"bad":E.good>0?"good":"");
+  if(boss) diveLog(d,`${n} got past ${th.boss}.`,"boss");
+  const end=at||diveFocusEnd(d);
+  if(d.hp<=0) return diveDown(end);
+  /* hit the Heat limit during the floor: the runner pulls out (with everything they carry) */
+  const tooHot=(d.heat||0)>=dc("heatForce");
+  /* safehouse: Heat cools, the break starts (long after a boss) */
+  if(!tooHot) d.heat=Math.max(0,(d.heat||0)-dc("heatCool"));
+  d.phase="safe"; d.safe={since:end,until:end+(boss?dc("longBrk"):dc("brk"))*60000,long:boss,healed:false,freeId:false};
+  if(d.gear.scanner) d.bag.forEach(x=>{ x.unid=false; });
+  if(tooHot){ diveLog(d,"Too much Heat. The runner pulls out.","bad"); return diveExtract("heat"); }
+  addLog(`${n} cleared floor ${d.block} (${th.name}${boss?", boss":""}).`,"gain");
+  commit(); try{ beep(880); setTimeout(()=>beep(1180),130); }catch(e){}
+  if(edgeViewIsOpen()) edgeViewClose();
+  if($("veil").hidden&&!srv.open) diveSafehouse();
+}
+
+/* ---------- endings ---------- */
+function diveHalveBag(d){ const keep=Math.ceil(d.bag.length/2), rnd=edgeRnd((d.focus&&d.focus.seed||1)^0x77), order=d.bag.map((x,i)=>[rnd(),i]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const kept=new Set(order.slice(0,keep)); d.lost=d.bag.filter((x,i)=>!kept.has(i)); d.bag=d.bag.filter((x,i)=>kept.has(i)); }
+function diveQuit(){ const d=diveS(); if(!d) return; if(d.phase==="focus"){ diveHalveBag(d); diveLog(d,"Pulled out mid-floor. Half the loot made it back.","bad"); return diveExtract("quit"); } diveExtract("extract"); }
+function diveDown(at){ const d=diveS(), w=diveRunner(d); diveHalveBag(d); if(w){ w.restDay=today(); }
+  diveLog(d,`${w?w.name:"The runner"} went down. Half the loot was lost; they need a day to recover.`,"bad");
+  addLog(`${w?w.name:"The runner"} went down on the dive and is resting until tomorrow.`,"warn"); return diveExtract("down"); }
+/* stock one find at home: pantry boost, staff pick or lounge rack */
+function diveStock(it){ const e=edgeS();
+  if(it.kind==="cafe"||it.kind==="bar"){ const p={id:uid(),sec:it.kind,name:it.name,uses:it.uses,pct:it.pct,spec:it.spec,exp:addDays(today(),PANTRY_DAYS)}; if(floorLocked(p.sec)) p.frozen=PANTRY_DAYS; e.pantry.push(p); return floorLocked(p.sec)?"stored until the floor opens":"in the pantry"; }
+  const books=it.kind==="books", arr=books?e.shelf:e.rack, max=books?SHELF_MAX:RACK_MAX, rec=books?{t:it.name,a:it.a,g:it.g,tier:it.tier}:{t:it.name,tier:it.tier};
+  const dupe=arr.find(x=>x.t===rec.t); if(dupe){ if(rec.tier>dupe.tier){ dupe.tier=rec.tier; return "upgraded"; } return "duplicate"; }
+  if(arr.length<max){ arr.push(rec); return books?"on the staff picks shelf":"on the lounge rack"; }
+  let lo=0; arr.forEach((x,i)=>{ if(x.tier<arr[lo].tier) lo=i; }); if(rec.tier>arr[lo].tier){ const old=arr[lo].t; arr[lo]=rec; return "swapped for "+old; } return "no room"; }
+function diveExtract(why){
+  const e=edgeS(), d=diveS(); if(!d) return; const w=diveRunner(d), n=w?w.name:"Your runner";
+  d.bag.forEach(x=>{ x.unid=false; x.res=diveStock(x); });
+  for(let i=0;i<d.clients;i++) addClient(false,"",true); if(d.vip) addClient(true,"",true);
+  const res={why,name:n,floors:d.depth,bag:d.bag,lost:d.lost||[],clients:d.clients,vip:d.vip,xp:d.xp,hp:d.hp,heat:d.heat,target:d.target,resting:w&&isResting(w),task:d.task&&d.taskDone};
+  e.total=(e.total||0)+1; e.n=(e.n||0)+1; e.dive=null; e.diveRes=res;
+  addLog(why==="down"?`${n} was carried home from floor ${d.depth}.`:why==="quit"?`${n} pulled out early with half the loot.`:why==="auto"?`${n} waited too long at the safehouse and came home.`:why==="heat"?`${n} came home early: too much Heat.`:`${n} extracted after ${d.depth} floor${d.depth===1?"":"s"}.`,why==="extract"?"gain":"warn");
+  if(edgeViewIsOpen()) edgeViewClose(); closeSheet(); commit(); diveShowResult();
+}
+
+/* ---------- safehouse actions ---------- */
+function diveIdentify(id){ const d=diveS(); if(!d||d.phase!=="safe") return; const it=d.bag.find(x=>x.id===id&&x.unid); if(!it) return;
+  if(!d.gear.scanner){ if(d.safe.freeId){ toast("One free look per safehouse. A Scanner identifies everything.", true); return; } d.safe.freeId=true; }
+  it.unid=false; save(); diveSafehouse(); }
+function diveHeal(){ const d=diveS(); if(!d||d.phase!=="safe"||d.safe.healed) return; d.safe.healed=true; d.hp=Math.min(dc("hp"),d.hp+dc("heal")); save(); diveSafehouse(); }
+function diveBuy(k){ const d=diveS(), G=DIVE_GEAR[k]; if(!d||d.phase!=="safe"||!G) return; if(d.gear[k+"Bought"]){ toast("One of each per dive.", true); return; }
+  const c=dc(G.price); if(S.credits<c){ toast(`You need ${(c-S.credits).toLocaleString()}₵ more.`, true); return; }
+  S.credits-=c; d.gear[k+"Bought"]=true;
+  if(k==="scanner"){ d.gear.scanner=true; d.bag.forEach(x=>{ x.unid=false; }); }
+  if(k==="medkit") d.hp=Math.min(dc("hp"),d.hp+60);
+  if(k==="cloak"){ d.gear.cloak=true; d.heat=Math.max(0,(d.heat||0)-25); }
+  if(k==="lockpick") d.gear.lockpick=true;
+  addLog(`Bought a ${G.name.toLowerCase()} for the dive. -${c}₵`,"build"); commit(); diveSafehouse(); }
+function diveSwitchTarget(t){ const d=diveS(); if(!d||!EDGE_ERR[t]||!floorUnlocked(t)) return; d.target=t; d.pity=0; save(); diveSafehouse(); }
+
+/* ---------- Heat: distraction during focus ---------- */
+const diveCalm=()=>(typeof edgeViewIsOpen==="function"&&edgeViewIsOpen())||tab==="tasks";
+function diveHeatMult(d){ const w=diveRunner(d); return (1-runSpeed(w?fskLv(w,"run"):1))*(d.gear.cloak?.5:1); }
+function diveHeatAdd(d,ms){ d.heatMs=(d.heatMs||0)+ms*diveHeatMult(d); let changed=false; while(d.heatMs>=10000){ d.heatMs-=10000; d.heat=Math.min(100,(d.heat||0)+dc("heatPer10s")); changed=true; } return changed; }
+function diveHeatTick(ms){ const d=diveS(); if(!d||d.phase!=="focus") return; if(document.visibilityState!=="visible") return; if(diveCalm()) return; if(diveHeatAdd(d,ms)) save(); }
+setInterval(()=>{ if(S) diveHeatTick(1000); },1000);
+document.addEventListener("visibilitychange",()=>{ const d=diveS(); if(!d||dc("phoneDown")) return;
+  if(document.hidden){ if(d.phase==="focus") d.hiddenAt=Date.now(); save(); }
+  else if(d.hiddenAt){ const end=d.phase==="focus"?Date.now():diveFocusEndSafe(d), ms=Math.max(0,Math.min(end,Date.now())-d.hiddenAt); d.hiddenAt=null; diveHeatAdd(d,ms); save(); } });
+const diveFocusEndSafe=d=>d.safe?d.safe.since:Date.now();
+
+/* ---------- linked task: finishing it during the dive gives a bonus ---------- */
+{ const _toggleTask=toggleTask;
+  toggleTask=function(id,ev){ const d=diveS(), t=S.tasks.find(x=>x.id===id), before=t&&(t.done?1:0)+((t.doneLog||[]).length);
+    const r=_toggleTask.apply(this,arguments);
+    if(d&&!d.taskDone&&d.task===id&&t){ const after=(t.done?1:0)+((t.doneLog||[]).length); if(after>before){ d.taskDone=true; d.taskBonus=(d.taskBonus||0)+dc("taskBonus"); diveLog(d,`Linked task done: +${dc("taskBonus")} find and a better shot at rare on the next floor.`,"good"); save(); setTimeout(()=>toast("Linked task done. Bonus loot on the next floor."),500); } }
+    return r; }; }
+
+/* ---------- clock: end focus blocks and auto-extract, even after the app was closed ---------- */
+function diveTick(){ const d=diveS(); if(!d) return;
+  if(d.phase==="focus"&&Date.now()>=diveFocusEnd(d)){ diveResolveBlock(diveFocusEnd(d)); return; }
+  if(d.phase==="safe"&&d.safe&&Date.now()>=d.safe.since+dc("autoExtract")*60000){ diveLog(d,"Nobody called. The runner heads home.",""); diveExtract("auto"); } }
+setInterval(()=>{ if(S) diveTick(); },1000);
+
+/* ---------- screens ---------- */
+const diveBar=(v,max,cls)=>`<span class="dvbar ${cls||""}"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%"></i></span>`;
+function diveItemRow(it){ const T=diveTiers(it.kind);
+  if(it.unid) return `<li class="hitem unid"><span class="htier">Unmarked</span><b>Sealed crate</b> <small class="muted">· identify at a safehouse, or it opens at home</small> <button class="btn ghost smallbtn" data-dive="identify" data-id="${it.id}">LOOK</button></li>`;
+  const what=it.kind==="cafe"||it.kind==="bar"?`+${Math.round(it.pct*100)}% ${SEC_NAME[it.kind]} tips · ${it.uses} serves`:EDGE_ERR[it.kind].label;
+  return `<li class="hitem t${it.tier}"><span class="htier">${esc(T[it.tier][1])}</span><b>${esc(it.name)}</b> <small class="muted">${esc(it.a?it.a+" · ":"")}${esc(what)}${it.res?` · ${esc(it.res)}`:""}</small></li>`; }
+function diveMeters(d){ return `<div class="dvmeters"><div><span class="fl">Health ${d.hp}/${dc("hp")}</span>${diveBar(d.hp,dc("hp"),d.hp<dc("hp")*.35?"low":"hp")}</div>
+  <div><span class="fl">Heat ${Math.round(d.heat||0)}${(d.heat||0)>=dc("heatWorse")?" · hot":""}</span>${diveBar(d.heat||0,100,(d.heat||0)>=dc("heatWorse")?"hot":"heat")}</div></div>`; }
+function diveSafehouse(){
+  const d=diveS(); if(!d||d.phase!=="safe"){ return; } const w=diveRunner(d), L=d.last, nextB=d.block+1, nb=diveTheme(nextB), boss=diveIsBoss(nextB), hot=(d.heat||0)>=dc("heatForce");
+  const left=Math.max(0,d.safe.until-Date.now()), auto=Math.max(0,d.safe.since+dc("autoExtract")*60000-Date.now());
+  openSheet(`<div class="safehouse"><h3>SAFEHOUSE · AFTER FLOOR ${d.block}</h3>
+    <p class="muted" style="margin:0 0 8px">${esc(w?w.name:"Runner")} is catching their breath. ${left?`<b class="acc">${d.safe.long?"Long break":"Break"} <span data-divecd="brk">${edgeFmt(left)}</span></b>.`:"Break's over."} Auto-extract in <span data-divecd="auto">${edgeFmt(auto)}</span> if you don't choose.</p>
+    ${L?`<div class="hev ${L.ev.good>0?"good":L.ev.good<0?"bad":""}"><b>Floor ${L.block} · ${esc(L.theme)}: ${esc(L.ev.title)}</b><p>${L.boss?`<b>Boss down: got past ${esc(L.bossName||"the boss")}.</b> `:""}${esc(L.ev.text)}${L.dmg?` −${L.dmg} health.`:""} +${L.xp} Run XP.</p></div>`:""}
+    ${diveMeters(d)}
+    <p class="alabel" style="margin:10px 0 4px">THE BAG · ${d.bag.length}${d.gear.scanner?" · SCANNER ON":""}</p>
+    ${d.bag.length?`<ul class="hlist">${d.bag.map(diveItemRow).join("")}</ul>`:`<p class="hint" style="margin:0">Nothing yet.</p>`}
+    <div class="actions" style="margin-top:8px"><button class="btn ${d.safe.healed?"ghost":""}" data-dive="heal" ${d.safe.healed||d.hp>=dc("hp")?"disabled":""}>REST · +${dc("heal")} HEALTH</button></div>
+    <p class="alabel" style="margin:10px 0 4px">GEAR FOR THIS DIVE · ₵${S.credits.toLocaleString()}</p>
+    <div class="dvgear">${Object.entries(DIVE_GEAR).map(([k,G])=>{ const got=d.gear[k+"Bought"], c=dc(G.price); return `<button class="dvgearbtn ${got?"got":""}" data-dive="buy" data-id="${k}" ${got||S.credits<c?"disabled":""}><b>${esc(G.name)}</b><small>${esc(G.desc)}</small><span>${got?"BOUGHT":c.toLocaleString()+"₵"}</span></button>`; }).join("")}</div>
+    <p class="alabel" style="margin:10px 0 4px">TARGET</p>
+    <div class="edgesup">${Object.entries(EDGE_ERR).filter(([k])=>floorUnlocked(k)).map(([k,E])=>`<label class="edgepick"><input type="radio" name="diveTgt" value="${k}" ${k===d.target?"checked":""}><span><b>${esc(E.label)}</b><small class="muted">for the ${esc(k==="club"?ROLES.club.room:E.room)}</small></span></label>`).join("")}</div>
+    <p class="hint" style="margin:10px 0 0">Next: floor ${nextB} · ${esc(nb.name)}${boss?` · <b class="bad">BOSS: ${esc(nb.boss)}</b>`:""}.${hot?` <b class="bad">Too much Heat to go deeper.</b>`:""}</p>
+    <div class="actions" style="margin-top:8px"><button class="btn solid" data-dive="deeper" ${hot?"disabled":""}>GO DEEPER · ${d.focusMin} MIN</button><button class="btn" data-dive="extract">EXTRACT</button></div></div>`); }
+function diveShowResult(){ const e=edgeS(), r=e.diveRes; if(!r||!$("veil").hidden||srv.open) return; e.diveRes=null; save();
+  const title={extract:"EXTRACTED",auto:"AUTO-EXTRACTED",heat:"TOO HOT · EXTRACTED",quit:"PULLED OUT",down:"RUNNER DOWN"}[r.why]||"BACK HOME";
+  openSheet(`<h3>${title}</h3>
+    <p class="muted" style="margin:0 0 8px">${esc(r.name)} · ${r.floors} floor${r.floors===1?"":"s"} cleared${r.why==="quit"||r.why==="down"?" · half the loot lost":""}.</p>
+    ${r.bag.length?`<ul class="hlist">${r.bag.map(diveItemRow).join("")}</ul>`:`<p>Came back empty-handed.</p>`}
+    ${r.lost.length?`<p class="muted" style="margin:6px 0 0">Lost: ${r.lost.map(x=>x.unid?"a sealed crate":esc(x.name)).join(", ")}.</p>`:""}
+    <p class="good" style="margin:8px 0 0">${[r.clients?`+${r.clients} client${r.clients===1?"":"s"}`:"",r.vip?"+1 VIP client":"",r.xp?`+${r.xp} Run XP`:"",r.task?"linked task bonus":""].filter(Boolean).join(" · ")}</p>
+    ${r.resting?`<p class="bad" style="margin:6px 0 0">${esc(r.name)} is resting until tomorrow: off shifts and runs, but still on the roster.</p>`:""}
+    <div class="actions" style="margin-top:12px"><button class="btn solid wide" data-act="close">OK</button></div>`); }
+function diveSetupSheet(){
+  const e=edgeS(), team=S.staff.filter(isHired); if(!team.length){ toast("Hire someone first, in the Build tab.", true); return; }
+  if(diveS()){ diveOpen(); return; } if(e.run){ edgeViewOpen(); return; }
+  const ok=team.filter(diveCanRun); if(!ok.length){ toast("Everyone is resting today.", true); return; }
+  const sel=e.lastRunner&&ok.some(w=>w.id===e.lastRunner)?e.lastRunner:ok[0].id, sw=ok.find(w=>w.id===sel), tgt=e.lastSup&&EDGE_ERR[e.lastSup]&&floorUnlocked(e.lastSup)?e.lastSup:edgeErrand(sw), focus=e.len||dc("focus");
+  const tasks=openTasks().slice(0,40);
+  openSheet(`<h3>START A DIVE</h3>
+    <p class="muted" style="margin:0 0 10px">Each focus block, your runner clears one floor of the megabuilding. Each break is a safehouse: go deeper or extract. Every ${dc("bossEvery")}th floor is a boss.</p>
+    <p class="fl">1 · Runner</p>
+    <div class="edgewho">${team.map(w=>{ const s=shiftOf(w), rest=isResting(w);
+      return `<label class="edgepick ${rest?"off":""}"><input type="radio" name="diveWho" value="${w.id}" ${w.id===sel?"checked":""} ${rest?"disabled":""}><span><b>${esc(w.name)} <span class="tag">RUN LV ${fskLv(w,"run")}</span></b>
+        <small class="muted">${rest?"resting today":esc(shiftWhere(w))}</small>${s&&s.slot===0&&!rest?`<small class="bad">The ${esc(SEC_NAME[s.sec])} will be short-staffed for the whole dive.</small>`:""}</span></label>`; }).join("")}</div>
+    <p class="fl" style="margin-top:12px">2 · Target floor</p>
+    <div class="edgesup">${Object.entries(EDGE_ERR).filter(([k])=>floorUnlocked(k)).map(([k,E])=>`<label class="edgepick"><input type="radio" name="diveTgt" value="${k}" ${k===tgt?"checked":""}><span><b>${esc(E.label)}</b><small class="muted">${esc(E.what)}</small></span></label>`).join("")}</div>
+    <p class="fl" style="margin-top:12px">3 · Focus block</p><div class="edgelens">${[15,25,45,50].map(m=>`<label class="edgelen"><input type="radio" name="diveLen" value="${m}" ${m===focus?"checked":""}><span>${m} min</span></label>`).join("")}</div>
+    <label class="fl" for="diveTask" style="margin-top:12px">4 · What you're focusing on <span class="muted">(optional)</span></label>
+    <select class="field" id="diveTask"><option value="">No task</option>${tasks.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join("")}</select>
+    ${divePreviewHTML(divePreview(sw,tgt,focus))}
+    <p class="hint" style="margin:6px 0 0">${dc("phoneDown")?"Phone-down mode: putting the phone away is fine. Heat only builds if you poke around the shop during a focus block.":"Heat builds whenever you leave the app during a focus block."}</p>
+    <div class="actions" style="margin-top:12px"><button class="btn solid wide" data-dive="start">START THE DIVE</button><button class="btn ghost" data-act="close">CANCEL</button></div>`); }
+function divePreviewHTML(p){ return `<div class="edgeprev" id="divePrev"><p class="alabel" style="margin:0 0 4px">PER FLOOR</p>
+  <p style="margin:0"><b class="num">${p.rolls}</b> find${p.rolls===1?"":"s"} · <b class="num">${p.targetPct}%</b> each for your target · <b class="num">${p.rarePct}%</b> rare or better, rising as you go deeper</p>
+  <p class="hint" style="margin:4px 0 0">Boss on floor ${p.bossAt} · ${p.hp} health · Run Lv ${p.rl}</p></div>`; }
+function diveSheetPick(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; return {who:v("diveWho"),tgt:v("diveTgt"),len:+v("diveLen")||dc("focus"),task:($("diveTask")||{}).value||""}; }
+document.addEventListener("change",ev=>{ const t=ev.target; if(!t) return;
+  if(["diveWho","diveTgt","diveLen"].includes(t.name)&&$("divePrev")){ const p=diveSheetPick(), w=S.staff.find(x=>x.id===p.who); if(w&&p.tgt) $("divePrev").outerHTML=divePreviewHTML(divePreview(w,p.tgt,p.len)); }
+  if(t.name==="diveTgt"&&diveS()&&diveS().phase==="safe") diveSwitchTarget(t.value); });
+function diveOpen(){ const d=diveS(); if(!d) return; if(d.phase==="safe") diveSafehouse(); else edgeViewOpen(); }
+document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-dive]"); if(!b) return; const a=b.dataset.dive;
+  if(a==="start"){ const p=diveSheetPick(); if(!p.who){ toast("Pick a runner.", true); return; } diveStart(p.who,p.tgt,p.len,p.task); }
+  if(a==="open") diveOpen();
+  if(a==="deeper") diveGoDeeper();
+  if(a==="extract") diveExtract("extract");
+  if(a==="heal") diveHeal();
+  if(a==="identify") diveIdentify(b.dataset.id);
+  if(a==="buy") diveBuy(b.dataset.id);
+  if(a==="quit"){ if(b.dataset.arm!=="1"){ b.dataset.arm="1"; b.textContent="TAP AGAIN · LOSE HALF THE BAG"; setTimeout(()=>{ if(b.isConnected){ b.dataset.arm=""; b.textContent="PULL OUT"; } },4000); return; } diveQuit(); } });
+setInterval(()=>{ const d=diveS(); if(!d||d.phase!=="safe"||!d.safe) return; document.querySelectorAll("[data-divecd]").forEach(el=>{ el.textContent=edgeFmt(el.dataset.divecd==="brk"?d.safe.until-Date.now():d.safe.since+dc("autoExtract")*60000-Date.now()); }); },1000);
+setInterval(()=>{ if(S&&edgeS().diveRes&&$("veil").hidden&&!srv.open) diveShowResult(); },1500);
+
+/* ---------- the live log for a focus block ---------- */
+function diveLogLines(d){ const f=d.focus, rnd=edgeRnd(f.seed^0x1234567), w=diveRunner(d), n=w?w.name:"Your runner", th=diveTheme(d.block), pk2=a=>a[Math.floor(rnd()*a.length)];
+  const L=[[.01,`${n} slips into ${th.name}.`],[.08,pk2(th.lines)],[.17,`${n} reaches the ${th.rooms[0].toLowerCase()}.`],[.3,pk2(th.lines)],[.45,`${n} makes it to the ${th.rooms[1].toLowerCase()}.`],
+    [.57,f.boss?`${n} can hear ${th.boss} somewhere ahead.`:pk2(th.lines)],[.73,`${n} searches the ${th.rooms[2].toLowerCase()}.`],[.86,pk2(th.lines)],[.96,`${n} heads for the safehouse.`]];
+  return L.map(([at,t])=>[at,t.replace(/\{n\}/g,n)]); }
+/* the Edge view draws a focus block as a run on the target floor's route */
+function diveAsRun(d){ if(!d||d.phase!=="focus") return null; const th=diveTheme(d.block);
+  return {dive:true,runner:d.runner,errand:d.target,left:d.left,start:d.focus.start,mins:d.focus.mins,deep:d.focus.boss,seed:d.focus.seed,stops:th.rooms,title:`FLOOR ${d.block} · ${th.name.toUpperCase()}${d.focus.boss?" · BOSS":""}`,pal:th.pal}; }
+
+/* ---------- Dev › Tools: dive numbers; Dev › Edge: floor theme names ---------- */
+function diveDevPanel(){ return `<section class="panel"><h2><span>DIVES</span><span>RUNNING THE EDGE</span></h2>
+  <p style="margin:0 0 10px">Every number the dive uses. Changes apply from the next floor.</p>
+  <label class="checkrow"><input type="checkbox" data-divecfg="phoneDown" ${dc("phoneDown")?"checked":""}> Phone-down mode (locking the phone or leaving the app doesn't add Heat)</label>
+  <div class="dvcfg">${DIVE_CFG_INFO.map(([k,l,lo,hi])=>`<label><span>${esc(l)}</span><input class="field num" type="number" min="${lo}" max="${hi}" value="${dc(k)}" data-divecfg="${k}"></label>`).join("")}</div>
+  <div class="actions"><button class="btn ghost" data-act="diveCfgReset">RESET TO DEFAULTS</button></div></section>`; }
+function diveThemesPanel(){ return `<section class="panel fold"><h2><span>DIVE FLOOR NAMES</span><span>${DIVE_THEMES.length} THEMES</span></h2>
+  <p class="hint" style="margin:0 0 8px">Floors cycle through these as the runner goes deeper.</p>
+  ${DIVE_THEMES.map((t,i)=>`<div><label class="fl" for="dvth${i}">Theme ${i+1}</label><input class="field" id="dvth${i}" maxlength="28" value="${esc(((S.diveThemes||[])[i])||t.name)}" data-divetheme="${i}"></div>`).join("")}</section>`; }
+document.addEventListener("change",ev=>{ const t=ev.target; if(!t||!t.dataset) return;
+  if(t.dataset.divecfg){ if(!S.diveCfg) S.diveCfg={}; const k=t.dataset.divecfg; if(k==="phoneDown") S.diveCfg.phoneDown=t.checked; else { const inf=DIVE_CFG_INFO.find(x=>x[0]===k); S.diveCfg[k]=Math.max(inf[2],Math.min(inf[3],+t.value||0)); } save(); toast("Saved."); }
+  if(t.dataset.divetheme!==undefined){ if(!Array.isArray(S.diveThemes)) S.diveThemes=[]; S.diveThemes[+t.dataset.divetheme]=t.value.trim().slice(0,28); save(); } });
+document.addEventListener("click",ev=>{ if(ev.target.closest('[data-act="diveCfgReset"]')){ delete S.diveCfg; commit(); toast("Dive numbers back to defaults."); } });
 
 /* ---------- boot ---------- */
 let lastDay, lastSide;
