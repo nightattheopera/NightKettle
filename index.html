@@ -6911,7 +6911,7 @@ window.addEventListener("scroll",taskDockPin,{passive:true}); window.addEventLis
 { const _render2=render; render=function(){ const r=_render2.apply(this,arguments); taskDockPin(); requestAnimationFrame(taskDockPin); setTimeout(taskDockPin,250); return r; }; }
 
 /* ================= THE DIVE: Running the Edge as a focus-timer dungeon dive =================
-   Pick a runner and a target floor (and optionally the task you're focusing on). Each focus block, the runner
+   Pick a runner and a target floor (and optionally the to-do or daily you're focusing on). Each focus block, the runner
    clears one floor of the megabuilding on their own; each break is a safehouse stop where you go deeper or extract.
    Every 4th block is a boss floor. Loot is the shop's four supplies, with the target floor's supply weighted up.
    Heat measures distraction during focus (phone-down mode: only fiddling with the shop counts, not locking the phone).
@@ -7110,7 +7110,14 @@ const diveFocusEndSafe=d=>d.safe?d.safe.since:Date.now();
 { const _toggleTask=toggleTask;
   toggleTask=function(id,ev){ const d=diveS(), t=S.tasks.find(x=>x.id===id), before=t&&(t.done?1:0)+((t.doneLog||[]).length);
     const r=_toggleTask.apply(this,arguments);
-    if(d&&!d.taskDone&&d.task===id&&t){ const after=(t.done?1:0)+((t.doneLog||[]).length); if(after>before){ d.taskDone=true; d.taskBonus=(d.taskBonus||0)+dc("taskBonus"); diveLog(d,`Linked task done: +${dc("taskBonus")} find and a better shot at rare on the next floor.`,"good"); save(); setTimeout(()=>toast("Linked task done. Bonus loot on the next floor."),500); } }
+    if(d&&!d.taskDone&&d.task===id&&t){ const after=(t.done?1:0)+((t.doneLog||[]).length); if(after>before) diveLinkBonus(d,"task"); }
+    return r; }; }
+/* a daily can be the focus too (stored as "h:<id>"); it counts once it's checked off for today */
+function diveLinkBonus(d,what){ d.taskDone=true; d.taskBonus=(d.taskBonus||0)+dc("taskBonus"); diveLog(d,`Linked ${what} done: +${dc("taskBonus")} find and a better shot at rare on the next floor.`,"good"); save(); setTimeout(()=>toast(`Linked ${what} done. Bonus loot on the next floor.`),500); }
+{ const _toggleHabit=toggleHabit;
+  toggleHabit=function(id,ev){ const d=diveS(), h=S.habits.find(x=>x.id===id), before=!!(h&&h.hist[today()]);
+    const r=_toggleHabit.apply(this,arguments);
+    if(d&&!d.taskDone&&d.task==="h:"+id&&h&&!before&&h.hist[today()]) diveLinkBonus(d,"daily");
     return r; }; }
 
 /* ---------- clock: end focus blocks and auto-extract, even after the app was closed ---------- */
@@ -7149,7 +7156,7 @@ function diveShowResult(){ const e=edgeS(), r=e.diveRes; if(!r||!$("veil").hidde
     <p class="muted" style="margin:0 0 8px">${esc(r.name)} · ${r.floors} floor${r.floors===1?"":"s"} cleared${r.why==="quit"||r.why==="down"?" · half the loot lost":""}.</p>
     ${r.bag.length?`<ul class="hlist">${r.bag.map(diveItemRow).join("")}</ul>`:`<p>Came back empty-handed.</p>`}
     ${r.lost.length?`<p class="muted" style="margin:6px 0 0">Lost: ${r.lost.map(x=>x.unid?"a sealed crate":esc(x.name)).join(", ")}.</p>`:""}
-    <p class="good" style="margin:8px 0 0">${[r.clients?`+${r.clients} client${r.clients===1?"":"s"}`:"",r.vip?"+1 VIP client":"",r.xp?`+${r.xp} Run XP`:"",r.task?"linked task bonus":""].filter(Boolean).join(" · ")}</p>
+    <p class="good" style="margin:8px 0 0">${[r.clients?`+${r.clients} client${r.clients===1?"":"s"}`:"",r.vip?"+1 VIP client":"",r.xp?`+${r.xp} Run XP`:"",r.task?"linked focus bonus":""].filter(Boolean).join(" · ")}</p>
     ${r.resting?`<p class="bad" style="margin:6px 0 0">${esc(r.name)} is resting until tomorrow: off shifts and runs, but still on the roster.</p>`:""}
     <div class="actions" style="margin-top:12px"><button class="btn solid wide" data-act="close">OK</button></div>`); }
 function diveSetupSheet(){
@@ -7157,7 +7164,7 @@ function diveSetupSheet(){
   if(diveS()){ diveOpen(); return; } if(e.run){ edgeViewOpen(); return; }
   const ok=team.filter(diveCanRun); if(!ok.length){ toast("Everyone is resting today.", true); return; }
   const sel=e.lastRunner&&ok.some(w=>w.id===e.lastRunner)?e.lastRunner:ok[0].id, sw=ok.find(w=>w.id===sel), tgt=e.lastSup&&EDGE_ERR[e.lastSup]&&floorUnlocked(e.lastSup)?e.lastSup:edgeErrand(sw), focus=e.len||dc("focus");
-  const tasks=openTasks().slice(0,40);
+  const tasks=openTasks().slice(0,40), dailies=habitsDueOpen().slice(0,40);
   openSheet(`<h3>START A DIVE</h3>
     <p class="muted" style="margin:0 0 10px">Each focus block, your runner clears one floor of the megabuilding. Each break is a safehouse: go deeper or extract. Every ${dc("bossEvery")}th floor is a boss.</p>
     <p class="fl">1 · Runner</p>
@@ -7168,7 +7175,7 @@ function diveSetupSheet(){
     <div class="edgesup">${Object.entries(EDGE_ERR).filter(([k])=>floorUnlocked(k)).map(([k,E])=>`<label class="edgepick"><input type="radio" name="diveTgt" value="${k}" ${k===tgt?"checked":""}><span><b>${esc(E.label)}</b><small class="muted">${esc(E.what)}</small></span></label>`).join("")}</div>
     <p class="fl" style="margin-top:12px">3 · Focus block</p><div class="edgelens">${[15,25,45,50].map(m=>`<label class="edgelen"><input type="radio" name="diveLen" value="${m}" ${m===focus?"checked":""}><span>${m} min</span></label>`).join("")}</div>
     <label class="fl" for="diveTask" style="margin-top:12px">4 · What you're focusing on <span class="muted">(optional)</span></label>
-    <select class="field" id="diveTask"><option value="">No task</option>${tasks.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join("")}</select>
+    <select class="field" id="diveTask"><option value="">Nothing linked</option>${dailies.length?`<optgroup label="Dailies">${dailies.map(h=>`<option value="h:${h.id}">${esc(h.name)}</option>`).join("")}</optgroup>`:""}${tasks.length?`<optgroup label="To-dos">${tasks.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join("")}</optgroup>`:""}</select>
     ${divePreviewHTML(divePreview(sw,tgt,focus))}
     <p class="hint" style="margin:6px 0 0">${dc("phoneDown")?"Phone-down mode: putting the phone away is fine. Heat only builds if you poke around the shop during a focus block.":"Heat builds whenever you leave the app during a focus block."}</p>
     <div class="actions" style="margin-top:12px"><button class="btn solid wide" data-dive="start">START THE DIVE</button><button class="btn ghost" data-act="close">CANCEL</button></div>`); }
